@@ -1,18 +1,26 @@
 {
-  "name": "spotify-done-right",
-  "version": "1.0.0",
-  "main": "index.js",
+  "name": "readme-rpcs",
+  "version": "3.0.0",
+  "description": "Dynamic animated SVG now-playing cards for GitHub READMEs using Lanyard (Discord RPC), local OS media (MPRIS / SMTC / AppleScript), custom endpoints (music.lan), Last.fm, or Spotify API — no Spotify Premium required.",
+  "type": "module",
+  "main": "src/server.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "spotify-auth": "node get-refresh-token.js"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
-  "description": "",
-  "dependencies": {
-    "axios": "^1.7.9",
-    "dotenv": "^16.4.7",
-    "express": "^4.21.2",
-    "sharp": "^0.33.5"
-  }
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "keywords": [
+    "github-readme",
+    "now-playing",
+    "spotify",
+    "lanyard",
+    "discord-rpc",
+    "mpris",
+    "svg",
+    "lastfm"
+  ],
+  "license": "Unlicense"
 }

@@ -1,68 +1,77 @@
-require('dotenv').config();
-const express = require('express');
-const axios = require('axios');
+// Optional helper for legacy Spotify Web API users (requires Spotify Premium for live playback).
+// Most users should use Lanyard (Discord RPC) or Local OS media reading instead — no Spotify API keys needed!
+import http from "node:http";
+import crypto from "node:crypto";
+import { config } from "./src/config.js";
 
-const app = express();
 const PORT = 3000;
+const SCOPES = "user-read-currently-playing user-read-recently-played";
+const state = crypto.randomBytes(8).toString("hex");
+const redirectUri = `http://127.0.0.1:${PORT}/callback`;
 
-// These scopes allow access to user's currently playing and recently played tracks
-const SCOPES = 'user-read-currently-playing user-read-recently-played';
+const server = http.createServer(async (req, res) => {
+  const url = new URL(req.url || "/", `http://127.0.0.1:${PORT}`);
 
-// Generate random state string for security
-const state = Math.random().toString(36).substring(7);
+  if (url.pathname === "/login") {
+    const authUrl =
+      "https://accounts.spotify.com/authorize?" +
+      new URLSearchParams({
+        response_type: "code",
+        client_id: config.spotify.clientId,
+        scope: SCOPES,
+        redirect_uri: redirectUri,
+        state,
+      }).toString();
+    res.writeHead(302, { Location: authUrl });
+    res.end();
+    return;
+  }
 
-app.get('/login', (req, res) => {
-    const spotifyAuthUrl = 'https://accounts.spotify.com/authorize?' + 
-        new URLSearchParams({
-            response_type: 'code',
-            client_id: process.env.SPOTIFY_CLIENT_ID,
-            scope: SCOPES,
-            redirect_uri: `http://localhost:${PORT}/callback`,
-            state: state
-        }).toString();
-    
-    res.redirect(spotifyAuthUrl);
-});
-
-app.get('/callback', async (req, res) => {
-    const code = req.query.code;
-    
-    try {
-        const response = await axios.post('https://accounts.spotify.com/api/token',
-            new URLSearchParams({
-                code: code,
-                redirect_uri: `http://localhost:${PORT}/callback`,
-                grant_type: 'authorization_code'
-            }), {
-                headers: {
-                    'Authorization': `Basic ${Buffer.from(
-                        `${process.env.SPOTIFY_CLIENT_ID}:${process.env.SPOTIFY_CLIENT_SECRET}`
-                    ).toString('base64')}`,
-                    'Content-Type': 'application/x-www-form-urlencoded'
-                }
-            }
-        );
-
-        // Display the refresh token
-        res.send(`
-            <h1>Your Refresh Token</h1>
-            <p>Add this to your .env file as SPOTIFY_REFRESH_TOKEN:</p>
-            <code>${response.data.refresh_token}</code>
-        `);
-        
-    } catch (error) {
-        console.error('Error getting tokens:', error.message);
-        res.send('Error getting tokens. Check console for details.');
+  if (url.pathname === "/callback") {
+    const code = url.searchParams.get("code");
+    if (!code) {
+      res.writeHead(400, { "Content-Type": "text/plain" });
+      res.end("Missing code parameter");
+      return;
     }
+    try {
+      const basic = Buffer.from(
+        `${config.spotify.clientId}:${config.spotify.clientSecret}`
+      ).toString("base64");
+      const tokenRes = await fetch("https://accounts.spotify.com/api/token", {
+        method: "POST",
+        headers: {
+          authorization: `Basic ${basic}`,
+          "content-type": "application/x-www-form-urlencoded",
+        },
+        body: new URLSearchParams({
+          code,
+          redirect_uri: redirectUri,
+          grant_type: "authorization_code",
+        }),
+      });
+      const data = await tokenRes.json();
+      if (!data.refresh_token) {
+        res.writeHead(500, { "Content-Type": "text/plain" });
+        res.end(`Failed to get refresh token: ${JSON.stringify(data)}`);
+        return;
+      }
+      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+      res.end(
+        `<h1>Spotify Refresh Token</h1><p>Add this to your <code>.env</code> as <code>SPOTIFY_REFRESH_TOKEN</code>:</p><pre>${data.refresh_token}</pre>`
+      );
+    } catch (err) {
+      res.writeHead(500, { "Content-Type": "text/plain" });
+      res.end(`Error: ${err.message}`);
+    }
+    return;
+  }
+
+  res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+  res.end('<p>Visit <a href="/login">/login</a> to authorize Spotify.</p>');
 });
 
-app.listen(PORT, () => {
-    console.log(`
-    1. Go to https://developer.spotify.com/dashboard
-    2. Create a new app if you haven't already
-    3. Get your Client ID and Client Secret
-    4. Add http://localhost:${PORT}/callback to your app's Redirect URIs in the Spotify Dashboard
-    5. Update your .env file with your Client ID and Client Secret
-    6. Then visit http://localhost:${PORT}/login to get your refresh token
-    `);
+server.listen(PORT, "127.0.0.1", () => {
+  console.log(`Spotify OAuth helper listening on http://127.0.0.1:${PORT}/login`);
+  console.log(`Make sure ${redirectUri} is added as a Redirect URI in your Spotify Developer Dashboard.`);
 });
