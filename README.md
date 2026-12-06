@@ -8,7 +8,7 @@
 
   <a href="https://github.com/OMetaVR/ReadMe-RPCs/stargazers"><img src="https://img.shields.io/github/stars/OMetaVR/ReadMe-RPCs?style=flat-square" alt="GitHub Repo stars"></a>
   <a href="https://github.com/OMetaVR/ReadMe-RPCs/issues"><img src="https://img.shields.io/github/issues/OMetaVR/ReadMe-RPCs?style=flat-square" alt="GitHub issues"></a>
-  <a href="https://github.com/OMetaVR/ReadMe-RPCs/blob/v2/LICENSE"><img src="https://img.shields.io/github/license/OMetaVR/ReadMe-RPCs?style=flat-square" alt="GitHub License"></a>
+  <a href="https://github.com/OMetaVR/ReadMe-RPCs/blob/main/LICENSE"><img src="https://img.shields.io/github/license/OMetaVR/ReadMe-RPCs?style=flat-square" alt="GitHub License"></a>
 
   <br/><br/>
   <p><strong>Live demo (my current or last played song):</strong></p>
