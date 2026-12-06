@@ -3,11 +3,11 @@ import {
   escapeXml,
   truncate,
   rgba,
-  formatTime,
   relativeTime,
   renderArtwork,
   renderEqualizer,
   renderProgressBar,
+  renderLiveTimer,
   renderSourceIcon,
   renderLiveDot,
 } from "../shared.js";
@@ -105,7 +105,7 @@ export function renderVinyl(track, opts) {
     ${
       hasProgress
         ? `
-          ${renderProgressBar(196, 118, 286, 5, {
+          ${renderProgressBar(196, 118, 276, 5, {
             positionMs: track.positionMs,
             durationMs: track.durationMs,
             accent,
@@ -113,7 +113,18 @@ export function renderVinyl(track, opts) {
             animate,
             playing,
           })}
-          <text x="492" y="124" font-family="${FONT_SANS}" font-size="11" font-weight="600" fill="#8b96a6">${formatTime(track.positionMs)} / ${formatTime(track.durationMs)}</text>
+          ${renderLiveTimer(482, 124, {
+            id: "vinylTimer",
+            positionMs: track.positionMs,
+            durationMs: track.durationMs,
+            fontFamily: FONT_SANS,
+            fontSize: 11,
+            fontWeight: 600,
+            fill: "#8b96a6",
+            animate,
+            playing,
+            showDuration: true,
+          })}
         `
         : !album
           ? `<text x="196" y="121" font-family="${FONT_SANS}" font-size="12.5" fill="#7c8798">${sourceLabel}</text>`

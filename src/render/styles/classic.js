@@ -2,26 +2,31 @@ import {
   FONT_SANS,
   escapeXml,
   truncate,
-  rgba,
-  formatTime,
+  mixHex,
   relativeTime,
   renderArtwork,
   renderEqualizer,
   renderProgressBar,
+  renderLiveTimer,
   renderSourceIcon,
   renderLiveDot,
 } from "../shared.js";
 
 /**
  * Classic style (600x150):
- * Spiritual successor to ReadMe-RPCs v2's dark green-tinted pill card with glowing neon border,
- * now rendered as crisp animated vector SVG.
+ * Spiritual successor to ReadMe-RPCs v2's dark rounded pill card with glowing neon border,
+ * dynamically tinted to match the chosen accent color.
  */
 export function renderClassic(track, opts) {
   const W = 600;
   const H = 150;
   const { accent, animate, showSource, showProgress, artDataUri } = opts;
   const playing = Boolean(track?.playing);
+
+  const bgTop = mixHex("#252628", accent, 0.085);
+  const bgBottom = mixHex("#18191b", accent, 0.055);
+  const mutedText = mixHex("#9ca0a4", accent, 0.08);
+  const subText = mixHex("#cfd3d6", accent, 0.05);
 
   const title = escapeXml(truncate(track?.title || "Nothing Playing", 32));
   const artist = escapeXml(truncate(track?.artist || "Start listening to update", 38));
@@ -40,8 +45,8 @@ export function renderClassic(track, opts) {
   <title>${title} - ${artist}</title>
   <defs>
     <linearGradient id="classicBg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#27322b"/>
-      <stop offset="100%" stop-color="#19211c"/>
+      <stop offset="0%" stop-color="${bgTop}"/>
+      <stop offset="100%" stop-color="${bgBottom}"/>
     </linearGradient>
     <filter id="neonGlow" x="-6%" y="-20%" width="112%" height="140%">
       <feDropShadow dx="0" dy="0" stdDeviation="4.5" flood-color="${accent}" flood-opacity="${playing ? "0.75" : "0.45"}"/>
@@ -76,15 +81,15 @@ export function renderClassic(track, opts) {
   <!-- Status & Track Text -->
   <g clip-path="url(#classicTextClip)">
     ${renderLiveDot(150, 41, 3.8, accent, playing, animate)}
-    <text x="161" y="45" font-family="${FONT_SANS}" font-size="10.5" font-weight="700" letter-spacing="1.1" fill="${playing ? accent : "#98a69e"}">${escapeXml(statusText)}</text>
+    <text x="161" y="45" font-family="${FONT_SANS}" font-size="10.5" font-weight="700" letter-spacing="1.1" fill="${playing ? accent : mutedText}">${escapeXml(statusText)}</text>
 
     <text x="144" y="75" font-family="${FONT_SANS}" font-size="21" font-weight="700" fill="#ffffff">${title}</text>
-    <text x="144" y="99" font-family="${FONT_SANS}" font-size="15" font-weight="500" fill="#cdd7d1">${artist}</text>
+    <text x="144" y="99" font-family="${FONT_SANS}" font-size="15" font-weight="500" fill="${subText}">${artist}</text>
 
     ${
       hasProgress
         ? `
-          ${renderProgressBar(144, 113, 308, 4.5, {
+          ${renderProgressBar(144, 113, 294, 4.5, {
             positionMs: track.positionMs,
             durationMs: track.durationMs,
             accent,
@@ -92,11 +97,22 @@ export function renderClassic(track, opts) {
             animate,
             playing,
           })}
-          <text x="462" y="118.5" font-family="${FONT_SANS}" font-size="10.5" font-weight="600" fill="#95a59b">${formatTime(track.positionMs)} / ${formatTime(track.durationMs)}</text>
+          ${renderLiveTimer(448, 118.5, {
+            id: "classicTimer",
+            positionMs: track.positionMs,
+            durationMs: track.durationMs,
+            fontFamily: FONT_SANS,
+            fontSize: 10.5,
+            fontWeight: 600,
+            fill: mutedText,
+            animate,
+            playing,
+            showDuration: true,
+          })}
         `
         : album
-          ? `<text x="144" y="119" font-family="${FONT_SANS}" font-size="12" fill="#899990">${album}</text>`
-          : `<text x="144" y="119" font-family="${FONT_SANS}" font-size="12" fill="#899990">via ${sourceLabel}</text>`
+          ? `<text x="144" y="119" font-family="${FONT_SANS}" font-size="12" fill="${mutedText}">${album}</text>`
+          : `<text x="144" y="119" font-family="${FONT_SANS}" font-size="12" fill="${mutedText}">via ${sourceLabel}</text>`
     }
   </g>
 

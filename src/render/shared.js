@@ -48,11 +48,158 @@ export function rgba(hex, alpha) {
   return `rgba(${r},${g},${b},${alpha})`;
 }
 
+export function mixHex(baseHex, tintHex, weight = 0.1) {
+  const a = hexToRgb(baseHex);
+  const b = hexToRgb(tintHex);
+  const w = Math.max(0, Math.min(1, weight));
+  const ch = (c1, c2) => Math.round(c1 * (1 - w) + c2 * w).toString(16).padStart(2, "0");
+  return `#${ch(a.r, b.r)}${ch(a.g, b.g)}${ch(a.b, b.b)}`;
+}
+
 export function formatTime(ms) {
   const totalSec = Math.max(0, Math.floor((Number(ms) || 0) / 1000));
   const mins = Math.floor(totalSec / 60);
   const secs = totalSec % 60;
   return `${mins}:${String(secs).padStart(2, "0")}`;
+}
+
+/**
+ * Pure-SVG SMIL ticking mm:ss clock (works inside <img> / GitHub READMEs with zero JS).
+ * Steps in lockstep with renderProgressBar and freezes cleanly at durationMs.
+ */
+export function renderLiveTimer(x, y, opts = {}) {
+  const {
+    id = "timer",
+    positionMs = 0,
+    durationMs = 0,
+    fontFamily = FONT_SANS,
+    fontSize = 11,
+    fontWeight = 600,
+    fill = "#95a59b",
+    animate = true,
+    playing = false,
+    showDuration = true,
+  } = opts;
+
+  const durSec = Math.max(0, Math.floor((Number(durationMs) || 0) / 1000));
+  const posSec = Math.max(0, Math.min(durSec, Math.floor((Number(positionMs) || 0) / 1000)));
+  const remSec = Math.max(0, durSec - posSec);
+  const suffix = showDuration ? ` / ${formatTime(durSec * 1000)}` : "";
+
+  if (!playing || !animate || remSec <= 0) {
+    return `<text x="${x}" y="${y}" font-family="${fontFamily}" font-size="${fontSize}" font-weight="${fontWeight}" fill="${fill}">${formatTime(posSec * 1000)}${suffix}</text>`;
+  }
+
+  const startMin = Math.floor(posSec / 60);
+  const endMin = Math.floor(durSec / 60);
+  const startSecInMin = posSec % 60;
+  const startS1 = Math.floor(startSecInMin / 10);
+  const startS0 = startSecInMin % 10;
+
+  const step = Math.ceil(fontSize * 1.55);
+  const clipY = (y - fontSize * 1.05).toFixed(2);
+  const clipH = (fontSize * 1.35).toFixed(2);
+  const digitW = Math.round(fontSize * 0.64 * 10) / 10;
+  const colonW = Math.round(fontSize * 0.36 * 10) / 10;
+  const minDigits = String(endMin).length;
+
+  const minX = x + minDigits * digitW;
+  const colonX = minX + colonW / 2;
+  const s1X = minX + colonW + digitW / 2;
+  const s0X = minX + colonW + digitW * 1.5;
+  const elapsedW = minDigits * digitW + colonW + digitW * 2;
+  const stopDur = `${(remSec + 0.05).toFixed(2)}s`;
+
+  // 1. Minutes column (only changes at minute boundaries; capped to 60 steps for ultra-long tracks)
+  let minNode = "";
+  if (endMin === startMin) {
+    minNode = `<text x="${minX}" y="${y}" text-anchor="end">${startMin}</text>`;
+  } else {
+    const maxSteps = Math.min(endMin - startMin, 60);
+    const totalDur = remSec + 0.05;
+    const minVals = [];
+    const minKeys = [];
+    const minTexts = [];
+    for (let i = 0; i <= maxSteps; i++) {
+      const mVal = startMin + i;
+      const t = i === 0 ? 0 : (60 - startSecInMin) + (i - 1) * 60;
+      if (t > remSec) break;
+      minTexts.push(`<text x="${minX}" y="${y + i * step}" text-anchor="end">${mVal}</text>`);
+      minVals.push(`0 ${-i * step}`);
+      minKeys.push((t / totalDur).toFixed(5));
+    }
+    minNode = `
+      <g>
+        ${minTexts.join("")}
+        ${
+          minVals.length > 1
+            ? `<animateTransform attributeName="transform" type="translate" calcMode="discrete" values="${minVals.join(";")}" keyTimes="${minKeys.join(";")}" dur="${totalDur.toFixed(2)}s" fill="freeze"/>`
+            : ""
+        }
+      </g>
+    `;
+  }
+
+  // 2. Tens-of-seconds column (repeats every 60s, shifted by startS0 so it flips at :x0)
+  const s1Digits = Array.from({ length: 6 }, (_, i) => (startS1 + i) % 6);
+  const s1Texts = s1Digits.map(
+    (d, i) => `<text x="${s1X}" y="${y + i * step}" text-anchor="middle">${d}</text>`
+  );
+  const s1Vals = [];
+  const s1Keys = [];
+  if (startS0 === 0) {
+    for (let i = 0; i < 6; i++) {
+      s1Vals.push(`0 ${-i * step}`);
+      s1Keys.push((i / 6).toFixed(5));
+    }
+  } else {
+    s1Vals.push("0 0");
+    s1Keys.push("0");
+    for (let i = 1; i <= 6; i++) {
+      const tSec = i * 10 - startS0;
+      const idx = i % 6;
+      s1Vals.push(`0 ${-idx * step}`);
+      s1Keys.push((tSec / 60).toFixed(5));
+    }
+  }
+  const s1Node = `
+    <g>
+      ${s1Texts.join("")}
+      <animateTransform attributeName="transform" type="translate" calcMode="discrete" values="${s1Vals.join(";")}" keyTimes="${s1Keys.join(";")}" dur="60s" repeatCount="indefinite" repeatDur="${stopDur}" fill="freeze"/>
+    </g>
+  `;
+
+  // 3. Ones-of-seconds column (repeats every 10s, 1 step per second)
+  const s0Digits = Array.from({ length: 10 }, (_, i) => (startS0 + i) % 10);
+  const s0Texts = s0Digits.map(
+    (d, i) => `<text x="${s0X}" y="${y + i * step}" text-anchor="middle">${d}</text>`
+  );
+  const s0Vals = s0Digits.map((_, i) => `0 ${-i * step}`);
+  const s0Keys = s0Digits.map((_, i) => (i / 10).toFixed(1));
+  const s0Node = `
+    <g>
+      ${s0Texts.join("")}
+      <animateTransform attributeName="transform" type="translate" calcMode="discrete" values="${s0Vals.join(";")}" keyTimes="${s0Keys.join(";")}" dur="10s" repeatCount="indefinite" repeatDur="${stopDur}" fill="freeze"/>
+    </g>
+  `;
+
+  const clipId = `${id}Clip`;
+  return `
+    <g font-family="${fontFamily}" font-size="${fontSize}" font-weight="${fontWeight}" fill="${fill}">
+      <defs>
+        <clipPath id="${clipId}">
+          <rect x="${x - 2}" y="${clipY}" width="${elapsedW + 4}" height="${clipH}"/>
+        </clipPath>
+      </defs>
+      <g clip-path="url(#${clipId})">
+        ${minNode}
+        <text x="${colonX}" y="${y}" text-anchor="middle">:</text>
+        ${s1Node}
+        ${s0Node}
+      </g>
+      ${showDuration ? `<text x="${(x + elapsedW + 4).toFixed(1)}" y="${y}">/ ${formatTime(durSec * 1000)}</text>` : ""}
+    </g>
+  `;
 }
 
 export function relativeTime(iso) {
@@ -165,12 +312,14 @@ export function renderProgressBar(x, y, width, height, opts = {}) {
   } = opts;
 
   const rx = height / 2;
-  const pct = durationMs > 0 ? Math.max(0.03, Math.min(1, positionMs / durationMs)) : 0;
+  const durSec = Math.max(0, Math.floor((Number(durationMs) || 0) / 1000));
+  const posSec = Math.max(0, Math.min(durSec, Math.floor((Number(positionMs) || 0) / 1000)));
+  const pct = durSec > 0 ? Math.max(0.03, Math.min(1, posSec / durSec)) : 0;
   const fillW = Math.round(width * pct * 10) / 10;
-  const remainingSec = durationMs > 0 ? Math.max(0, Math.round((durationMs - positionMs) / 1000)) : 0;
+  const remainingSec = Math.max(0, durSec - posSec);
 
   const animTag =
-    playing && animate && durationMs > 0 && remainingSec > 1 && fillW < width
+    playing && animate && durSec > 0 && remainingSec > 0 && fillW < width
       ? `<animate attributeName="width" from="${fillW}" to="${width}" dur="${remainingSec}s" fill="freeze"/>`
       : "";
 

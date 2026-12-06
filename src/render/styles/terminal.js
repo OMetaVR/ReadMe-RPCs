@@ -6,6 +6,7 @@ import {
   relativeTime,
   renderArtwork,
   renderProgressBar,
+  renderLiveTimer,
 } from "../shared.js";
 
 /**
@@ -71,8 +72,19 @@ export function renderTerminal(track, opts) {
     ${
       hasProgress
         ? `
-          <text x="22" y="146" font-size="11.5" fill="#8b949e">${formatTime(track.positionMs)}</text>
-          ${renderProgressBar(62, 139, 340, 6, {
+          ${renderLiveTimer(22, 146, {
+            id: "termTimer",
+            positionMs: track.positionMs,
+            durationMs: track.durationMs,
+            fontFamily: FONT_MONO,
+            fontSize: 11.5,
+            fontWeight: 500,
+            fill: "#8b949e",
+            animate,
+            playing,
+            showDuration: false,
+          })}
+          ${renderProgressBar(64, 139, 338, 6, {
             positionMs: track.positionMs,
             durationMs: track.durationMs,
             accent,

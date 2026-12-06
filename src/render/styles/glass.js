@@ -3,11 +3,11 @@ import {
   escapeXml,
   truncate,
   rgba,
-  formatTime,
   relativeTime,
   renderArtwork,
   renderEqualizer,
   renderProgressBar,
+  renderLiveTimer,
   renderSourceIcon,
   renderLiveDot,
 } from "../shared.js";
@@ -107,7 +107,7 @@ export function renderGlass(track, opts) {
     ${
       hasProgress
         ? `
-          ${renderProgressBar(154, 121, 326, 5, {
+          ${renderProgressBar(154, 121, 318, 5, {
             positionMs: track.positionMs,
             durationMs: track.durationMs,
             accent,
@@ -115,7 +115,18 @@ export function renderGlass(track, opts) {
             animate,
             playing,
           })}
-          <text x="490" y="127" font-family="${FONT_SANS}" font-size="11" font-weight="600" fill="rgba(255,255,255,0.72)">${formatTime(track.positionMs)} / ${formatTime(track.durationMs)}</text>
+          ${renderLiveTimer(482, 127, {
+            id: "glassTimer",
+            positionMs: track.positionMs,
+            durationMs: track.durationMs,
+            fontFamily: FONT_SANS,
+            fontSize: 11,
+            fontWeight: 600,
+            fill: "rgba(255,255,255,0.72)",
+            animate,
+            playing,
+            showDuration: true,
+          })}
         `
         : album
           ? `<text x="154" y="124" font-family="${FONT_SANS}" font-size="12.5" fill="rgba(255,255,255,0.58)">${album}</text>`
